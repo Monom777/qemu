@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white" alt="Windows 10/11">
   <img src="https://img.shields.io/badge/languages-7-35D07F" alt="7 languages">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
-  <a href=".github/workflows/build.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white" alt="CI"></a>
+  <a href="https://github.com/Monom777/qemu/releases"><img src="https://img.shields.io/github/v/release/Monom777/qemu?label=release" alt="Latest release"></a>
 </p>
 
 ---
@@ -42,26 +42,46 @@ native window — and still shows the exact `qemu-system-x86_64` command it runs
 
 | Component | Requirement |
 |---|---|
-| OS | Windows 10 / 11 x64 (primary target; Linux/macOS code paths exist) |
-| Runtime | Microsoft Edge WebView2 (preinstalled on Windows 11) |
+| OS | Windows 10 / 11 x64 or Linux x64 (macOS source build supported by Wails) |
+| Runtime | Windows: Microsoft Edge WebView2 (preinstalled on Windows 11). Linux: GTK 3 + WebKit2GTK 4.0 or 4.1 |
 | QEMU | Installed on `PATH`, in `C:\Program Files\qemu`, or install from **Settings → QEMU** |
 | Build | Go 1.24+ and [Wails v2 CLI](https://wails.io/docs/gettingstarted/installation) |
 
 ## 🚀 Getting started
 
-### Use a release
+### Download a release
 
-1. Download the latest `qemu-manager.exe` from the **Releases** page.
-2. Put it anywhere you want — `vms.json` and `settings.json` are created next to it.
-3. Launch the app. If QEMU is missing, use the banner or **Settings → QEMU → Download QEMU**.
+Grab the latest binary from **[Releases](https://github.com/Monom777/qemu/releases/latest)**:
 
-> The QEMU installer requests administrator rights (UAC) and downloads ~190 MB from
-> `qemu.weilnetz.de`.
+| Asset | Platform |
+|---|---|
+| `qemu-manager-windows-amd64.exe` | Windows 10/11 x64 portable exe |
+| `qemu-manager-windows-amd64.zip` | Same exe in a zip archive |
+| `qemu-manager-linux-amd64-webkit40.tar.gz` | Linux x64 for WebKit2GTK **4.0** (Debian 12, Ubuntu 22.04) |
+| `qemu-manager-linux-amd64-webkit41.tar.gz` | Linux x64 for WebKit2GTK **4.1** (Debian 13, Ubuntu 24.04+) |
+| `SHA256SUMS.txt` | SHA-256 checksums for all release assets |
+
+**Windows:** put `qemu-manager-windows-amd64.exe` anywhere — `vms.json` and
+`settings.json` are created next to it. If QEMU is missing, use the banner or
+**Settings → QEMU → Download QEMU** (requires UAC, downloads ~190 MB from
+`qemu.weilnetz.de`).
+
+**Linux:** install GTK 3 and WebKit2GTK (`libgtk-3-0` + `libwebkit2gtk-4.0-37`
+on Debian 12/Ubuntu 22.04, or `libgtk-3-0` + `libwebkit2gtk-4.1-0` on Debian 13/
+Ubuntu 24.04), then:
+
+```bash
+tar -xzf qemu-manager-linux-amd64-webkit41.tar.gz
+chmod +x qemu-manager-linux-amd64-webkit41
+./qemu-manager-linux-amd64-webkit41
+```
+
+Verify downloads with `sha256sum -c SHA256SUMS.txt` (or `Get-FileHash` on Windows).
 
 ### Build from source
 
 ```powershell
-git clone <repository-url> qemu-manager
+git clone https://github.com/Monom777/qemu.git qemu-manager
 cd qemu-manager
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 wails build
@@ -72,6 +92,22 @@ The binary is written to:
 ```text
 build\bin\qemu-manager.exe
 ```
+
+#### Linux build
+
+Wails needs cgo + GTK/WebKit2GTK on Linux. Example with Docker (builds a portable
+Linux binary from Windows/macOS/Linux):
+
+```bash
+docker run --rm -v "$PWD:/app" -w /app golang:1.24-trixie bash -c "\
+  apt-get update -qq && \
+  apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config >/dev/null && \
+  /usr/local/go/bin/go build -tags 'desktop,production,webkit2_41' -ldflags '-s -w' \
+    -o build/bin/qemu-manager-linux-amd64-webkit41 ."
+```
+
+Use `golang:1.24-bookworm`, `libwebkit2gtk-4.0-dev` and the default tags
+(without `webkit2_41`) for the WebKit2GTK 4.0 build.
 
 Without the Wails CLI (no custom embedded icon or version metadata):
 

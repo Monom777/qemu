@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "qemu-manager",
+  "outputfilename": "qemu-manager",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "author": {
+    "name": "QEMU Manager contributors"
+  },
+  "info": {
+    "companyName": "QEMU Manager",
+    "productName": "QEMU Manager",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright (c) 2026 QEMU Manager contributors",
+    "comments": "Native desktop manager for QEMU virtual machines"
+  }
+}

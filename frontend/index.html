@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QEMU Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-title">QEMU</span>
+        <div class="brand-right">
+          <div class="env-dots" id="envDots"></div>
+          <button class="icon-btn" id="btnSettings" title="Налаштування" aria-label="Налаштування">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-controls">
+        <input type="text" id="searchInput" class="input" data-i18n-ph="search_vm" placeholder="Пошук VM..." autocomplete="off">
+        <div class="sidebar-btns">
+          <button class="btn btn-primary" id="btnNewVM" data-i18n="new_vm">+ Нова VM</button>
+          <button class="btn" id="btnNewDisk" data-i18n="new_disk">+ Диск</button>
+        </div>
+      </div>
+
+      <div class="vm-list" id="vmList"></div>
+
+      <div class="sidebar-footer" id="configDirLabel"></div>
+    </aside>
+
+    <main class="main">
+      <div class="banner hidden" id="warnBanner"></div>
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-title" data-i18n="empty_title">Немає вибраної машини</div>
+        <div class="empty-sub" data-i18n="empty_sub">Вибери профіль зліва або створи нову VM.</div>
+        <div class="empty-actions">
+          <button class="btn btn-primary" id="btnEmptyNew" data-i18n="new_vm">+ Нова VM</button>
+        </div>
+      </div>
+
+      <div class="detail hidden" id="detailView">
+        <header class="detail-header">
+          <div class="detail-title-wrap">
+            <h1 id="vmTitle">—</h1>
+            <span class="status-pill" id="vmStatus">
+              <span class="dot"></span>
+              <span id="vmStatusText">stopped</span>
+            </span>
+            <span class="meta-inline tabular" id="vmRuntime"></span>
+          </div>
+          <div class="action-bar-wrap">
+            <div class="action-bar" id="actionBar"></div>
+            <button class="btn btn-console-toggle" id="btnToggleConsole" data-i18n="console">Консоль</button>
+          </div>
+        </header>
+
+        <section class="specs-grid" id="specsGrid"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <span data-i18n="launch_cmd">Команда запуску</span>
+            <button class="btn btn-sm" id="btnCopyCmd" data-i18n="copy">Копіювати</button>
+          </div>
+          <pre class="cmd-box" id="cmdBox"></pre>
+        </section>
+
+        <section class="card logs-card hidden" id="consoleCard">
+          <div class="card-head">
+            <span data-i18n="console">Консоль</span>
+            <div class="card-actions">
+              <label class="toggle">
+                <input type="checkbox" id="autoScrollToggle" checked>
+                <span data-i18n="autoscroll">Автоскрол</span>
+              </label>
+              <button class="btn btn-sm" id="btnClearLogs" data-i18n="clear">Очистити</button>
+            </div>
+          </div>
+          <pre class="logs-box" id="logsBox"></pre>
+          <form class="console-input-row" id="consoleForm" novalidate>
+            <input class="input mono" id="consoleInput" data-i18n-ph="console_ph" placeholder="Команда в консоль (-nographic / stdin)..." autocomplete="off">
+            <button type="submit" class="btn btn-sm" data-i18n="send">Надіслати</button>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal: Create / Edit VM -->
+  <div class="modal-backdrop hidden" id="vmModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="vmModalTitle">Нова VM</h2>
+        <button class="icon-btn" data-close="vmModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="vmForm" class="form-grid" novalidate>
+        <label class="field span-2">
+          <span data-i18n="name">Назва</span>
+          <input class="input" id="fName" placeholder="Debian 12">
+        </label>
+
+        <div class="field">
+          <span data-i18n="cpu_cores">CPU (ядра)</span>
+          <div class="stepper">
+            <input class="input stepper-input tabular" id="fCPU" type="number" min="1" max="64" value="2">
+            <div class="stepper-arrows">
+              <button type="button" class="step-btn" data-step="fCPU" data-dir="1" aria-label="+">
+                <svg viewBox="0 0 12 12"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
+              </button>
+              <button type="button" class="step-btn" data-step="fCPU" data-dir="-1" aria-label="-">
+                <svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top">
+            <span data-i18n="ram_label">Пам'ять (RAM)</span>
+            <div class="unit-switch" id="ramUnitSwitch">
+              <button type="button" class="unit-btn active" data-unit="GB">GB</button>
+              <button type="button" class="unit-btn" data-unit="MB">MB</button>
+            </div>
+          </div>
+          <div class="stepper">
+            <input class="input stepper-input tabular" id="fRAM" type="number" step="any" min="0.125" value="4">
+            <div class="stepper-arrows">
+              <button type="button" class="step-btn" data-step="fRAM" data-dir="1" aria-label="+">
+                <svg viewBox="0 0 12 12"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
+              </button>
+              <button type="button" class="step-btn" data-step="fRAM" data-dir="-1" aria-label="-">
+                <svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="ram-presets" id="ramPresets">
+            <button type="button" class="preset-pill" data-gb="1">1G</button>
+            <button type="button" class="preset-pill" data-gb="2">2G</button>
+            <button type="button" class="preset-pill" data-gb="4">4G</button>
+            <button type="button" class="preset-pill" data-gb="8">8G</button>
+            <button type="button" class="preset-pill" data-gb="16">16G</button>
+          </div>
+        </div>
+
+        <div class="field span-2">
+          <span data-i18n="disk_field">Диск (.qcow2)</span>
+          <div class="input-row">
+            <input class="input mono" id="fDisk" placeholder="D:\VMs\disk.qcow2">
+            <button type="button" class="btn" id="btnBrowseDisk" data-i18n="browse">Огляд</button>
+          </div>
+        </div>
+
+        <div class="field span-2">
+          <span data-i18n="iso_field">ISO образ</span>
+          <div class="input-row">
+            <input class="input mono" id="fISO" placeholder="D:\ISO\install.iso">
+            <button type="button" class="btn" id="btnBrowseISO" data-i18n="browse">Огляд</button>
+          </div>
+        </div>
+
+        <div class="toggle-cards span-2">
+          <label class="toggle-card" id="cardWHPX">
+            <input type="checkbox" id="fWHPX" checked>
+            <span class="check-box">
+              <svg viewBox="0 0 14 14"><path d="M3 7.3 5.8 10 11 4.2"/></svg>
+            </span>
+            <span class="toggle-card-text">
+              <strong>WHPX Accel</strong>
+              <small data-i18n="whpx_desc">Апаратна віртуалізація Windows</small>
+            </span>
+          </label>
+
+          <label class="toggle-card" id="cardHeadless">
+            <input type="checkbox" id="fHeadless">
+            <span class="check-box">
+              <svg viewBox="0 0 14 14"><path d="M3 7.3 5.8 10 11 4.2"/></svg>
+            </span>
+            <span class="toggle-card-text">
+              <strong>Headless</strong>
+              <small data-i18n="headless_desc">Без вікна (-nographic)</small>
+            </span>
+          </label>
+        </div>
+
+        <details class="advanced span-2" id="fAdvanced">
+          <summary data-i18n="advanced">Додатково</summary>
+          <div class="advanced-grid">
+            <label class="field">
+              <span data-i18n="network">Мережа</span>
+              <div class="select-wrap">
+                <select class="input" id="fNetworkSelect">
+                  <option value="user">user (NAT)</option>
+                  <option value="user,hostfwd=tcp:127.0.0.1:2222-:22">user + SSH (2222)</option>
+                  <option value="none">none</option>
+                  <option value="custom" data-i18n="custom">Інше...</option>
+                </select>
+              </div>
+            </label>
+
+            <label class="field">
+              <span data-i18n="boot_order">Завантаження</span>
+              <div class="select-wrap">
+                <select class="input" id="fBoot">
+                  <option value="auto">auto</option>
+                  <option value="dc">ISO → Disk</option>
+                  <option value="cd">Disk → ISO</option>
+                  <option value="c">Disk only</option>
+                  <option value="d">ISO only</option>
+                </select>
+              </div>
+            </label>
+
+            <label class="field span-2 hidden" id="fNetworkCustomWrap">
+              <span data-i18n="network_custom">Своя мережа</span>
+              <input class="input mono" id="fNetworkCustom" placeholder="user,hostfwd=tcp:127.0.0.1:8080-:80">
+            </label>
+
+            <div class="field span-2">
+              <span>Extra args</span>
+              <input class="input mono" id="fExtra" placeholder="-vga virtio">
+              <div class="extra-chips" id="extraChips">
+                <button type="button" class="extra-chip" data-arg="-vga virtio" data-i18n="chip_gpu">VirtIO GPU</button>
+                <button type="button" class="extra-chip" data-arg="-usb -device usb-tablet" data-i18n="chip_tablet">USB планшет</button>
+                <button type="button" class="extra-chip" data-arg="-device intel-hda -device hda-duplex" data-i18n="chip_audio">Звук</button>
+                <button type="button" class="extra-chip" data-arg="-rtc base=localtime">Localtime</button>
+                <button type="button" class="extra-chip" data-arg="-snapshot" data-i18n="chip_snap">Без запису</button>
+                <button type="button" class="extra-chip" data-arg="-no-reboot" data-i18n="chip_noreboot">Без ребуту</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="form-err span-2 hidden" id="vmFormErr"></div>
+        <div class="modal-foot span-2">
+          <button type="button" class="btn" data-close="vmModal" data-i18n="cancel">Скасувати</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Create Disk -->
+  <div class="modal-backdrop hidden" id="diskModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 data-i18n="create_disk_title">Створити qcow2 диск</h2>
+        <button class="icon-btn" data-close="diskModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="diskForm" class="form-grid" novalidate>
+        <div class="field span-2">
+          <span data-i18n="disk_folder">Папка для диска</span>
+          <div class="input-row">
+            <input class="input mono" id="dDir" placeholder="D:\VMs">
+            <button type="button" class="btn" id="btnBrowseDiskDir" data-i18n="browse">Огляд</button>
+          </div>
+        </div>
+        <label class="field">
+          <span data-i18n="file_name">Ім'я файлу</span>
+          <input class="input mono" id="dName" value="disk.qcow2" placeholder="debian.qcow2">
+        </label>
+        <div class="field">
+          <span data-i18n="size_gb">Розмір (GB)</span>
+          <div class="stepper">
+            <input class="input stepper-input mono tabular" id="dSizeGB" type="number" min="1" max="2048" value="20">
+            <div class="stepper-arrows">
+              <button type="button" class="step-btn" data-step="dSizeGB" data-dir="1" aria-label="+">
+                <svg viewBox="0 0 12 12"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
+              </button>
+              <button type="button" class="step-btn" data-step="dSizeGB" data-dir="-1" aria-label="-">
+                <svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="span-2 cmd-box" id="diskPreview"></div>
+        <div class="form-err span-2 hidden" id="diskFormErr"></div>
+        <div class="modal-foot span-2">
+          <button type="button" class="btn" data-close="diskModal" data-i18n="cancel">Скасувати</button>
+          <button type="submit" class="btn btn-primary" data-i18n="create">Створити</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Snapshots -->
+  <div class="modal-backdrop hidden" id="snapModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <h2 id="snapModalTitle">Снапшоти</h2>
+          <span class="count-pill tabular" id="snapCount">0</span>
+        </div>
+        <button class="icon-btn" data-close="snapModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="snap-disk-line mono" id="snapDiskLine"></div>
+      <div class="snap-create">
+        <input class="input mono" id="snapNewTag" data-i18n-ph="snap_ph" placeholder="clean-base (латиниця)">
+        <button class="btn btn-primary" id="btnSnapCreate" data-i18n="snap_add">+ Створити</button>
+      </div>
+      <div class="form-err hidden" id="snapErr"></div>
+      <div class="snap-list" id="snapList"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="snapModal" data-i18n="close">Закрити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Disk Manager -->
+  <div class="modal-backdrop hidden" id="diskMgrModal">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2 id="diskMgrTitle">Диск</h2>
+        <button class="icon-btn" data-close="diskMgrModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="disk-path-bar">
+        <span class="snap-disk-line mono" id="diskMgrPath"></span>
+        <div class="disk-path-actions">
+          <button type="button" class="btn btn-sm" id="btnDiskReveal" data-i18n="open_folder">Папка</button>
+          <button type="button" class="btn btn-sm" id="btnDiskChange" data-i18n="change_disk">Замінити</button>
+        </div>
+      </div>
+
+      <div class="specs-grid disk-stats" id="diskMgrStats"></div>
+
+      <div class="disk-op-card">
+        <div class="disk-op-head">
+          <div class="disk-op-label">
+            <strong data-i18n="resize_title">Розширити диск</strong>
+            <small data-i18n="resize_sub">Після розширення розтягни розділ всередині ОС</small>
+          </div>
+          <div class="disk-resize-ctrl">
+            <div class="stepper stepper-sm">
+              <input class="input stepper-input mono tabular" id="resizeAddGB" type="number" min="1" max="1000" value="10">
+              <div class="stepper-arrows">
+                <button type="button" class="step-btn" data-step="resizeAddGB" data-dir="1" aria-label="+">
+                  <svg viewBox="0 0 12 12"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
+                </button>
+                <button type="button" class="step-btn" data-step="resizeAddGB" data-dir="-1" aria-label="-">
+                  <svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+                </button>
+              </div>
+            </div>
+            <span class="unit-tag">GB</span>
+            <button type="button" class="btn btn-primary" id="btnDiskResize" data-i18n="resize_btn">Розширити</button>
+          </div>
+        </div>
+        <div class="resize-quick">
+          <button type="button" class="preset-pill" data-addgb="5">+5G</button>
+          <button type="button" class="preset-pill" data-addgb="10">+10G</button>
+          <button type="button" class="preset-pill" data-addgb="20">+20G</button>
+          <button type="button" class="preset-pill" data-addgb="50">+50G</button>
+        </div>
+      </div>
+
+      <div class="disk-op-card">
+        <div class="disk-op-head">
+          <div class="disk-op-label">
+            <strong data-i18n="disk_shrink_title">Зменшити диск</strong>
+            <small data-i18n="disk_shrink_sub">Спочатку зменши розділ/ФС всередині ОС, потім тут</small>
+          </div>
+          <div class="disk-resize-ctrl">
+            <div class="stepper stepper-sm">
+              <input class="input stepper-input mono tabular" id="shrinkGB" type="number" min="1" max="1000" value="5">
+              <div class="stepper-arrows">
+                <button type="button" class="step-btn" data-step="shrinkGB" data-dir="1" aria-label="+">
+                  <svg viewBox="0 0 12 12"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
+                </button>
+                <button type="button" class="step-btn" data-step="shrinkGB" data-dir="-1" aria-label="-">
+                  <svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+                </button>
+              </div>
+            </div>
+            <span class="unit-tag">GB</span>
+            <button type="button" class="btn btn-danger" id="btnDiskShrink" data-i18n="disk_shrink_btn">Зменшити</button>
+          </div>
+        </div>
+        <div class="resize-quick">
+          <button type="button" class="preset-pill" data-subgb="5">-5G</button>
+          <button type="button" class="preset-pill" data-subgb="10">-10G</button>
+          <button type="button" class="preset-pill" data-subgb="20">-20G</button>
+          <button type="button" class="preset-pill" data-subgb="50">-50G</button>
+        </div>
+      </div>
+
+      <div class="disk-tools-row">
+        <button type="button" class="btn" id="btnDiskCheck" data-i18n="disk_check">Перевірити</button>
+        <button type="button" class="btn" id="btnDiskCompact" data-i18n="disk_compact">Стиснути</button>
+        <button type="button" class="btn" id="btnDiskBackup" data-i18n="disk_backup">Бекап</button>
+      </div>
+
+      <div class="disk-convert-row">
+        <span class="disk-convert-label" data-i18n="convert_to">Конвертувати у</span>
+        <div class="select-wrap disk-convert-select">
+          <select class="input" id="convertFormat">
+            <option value="raw">raw</option>
+            <option value="vmdk">vmdk</option>
+            <option value="qcow2">qcow2</option>
+            <option value="vdi">vdi</option>
+            <option value="vhdx">vhdx</option>
+          </select>
+        </div>
+        <button type="button" class="btn" id="btnDiskConvert" data-i18n="convert_btn">Конвертувати</button>
+      </div>
+
+      <pre class="info-box hidden" id="diskMgrOutput"></pre>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close="diskMgrModal" data-i18n="close">Закрити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 data-i18n="settings_title">Налаштування</h2>
+        <button class="icon-btn" data-close="settingsModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <strong data-i18n="theme">Тема</strong>
+          <small data-i18n="theme_sub">Колір інтерфейсу і рамки вікна</small>
+        </div>
+        <div class="seg-switch" id="themeSwitch">
+          <button type="button" class="seg-btn" data-theme-val="dark" data-i18n="theme_dark">Темна</button>
+          <button type="button" class="seg-btn" data-theme-val="light" data-i18n="theme_light">Світла</button>
+        </div>
+      </div>
+
+      <div class="setting-row setting-col">
+        <div class="setting-label">
+          <strong data-i18n="language">Мова</strong>
+          <small data-i18n="language_sub">Зберігається автоматично</small>
+        </div>
+        <div class="lang-grid" id="langSwitch">
+          <button type="button" class="lang-btn" data-lang-val="en"><span class="lang-code">EN</span><span>English</span></button>
+          <button type="button" class="lang-btn" data-lang-val="de"><span class="lang-code">DE</span><span>Deutsch</span></button>
+          <button type="button" class="lang-btn" data-lang-val="es"><span class="lang-code">ES</span><span>Español</span></button>
+          <button type="button" class="lang-btn" data-lang-val="fr"><span class="lang-code">FR</span><span>Français</span></button>
+          <button type="button" class="lang-btn" data-lang-val="pl"><span class="lang-code">PL</span><span>Polski</span></button>
+          <button type="button" class="lang-btn" data-lang-val="ru"><span class="lang-code">RU</span><span>Русский</span></button>
+          <button type="button" class="lang-btn" data-lang-val="uk"><span class="lang-code">UK</span><span>Українська</span></button>
+        </div>
+      </div>
+
+      <div class="setting-row qemu-setting">
+        <div class="setting-label">
+          <strong data-i18n="qemu_section">QEMU</strong>
+          <small id="qemuStatus" data-i18n="qemu_section_sub">Завантажити та встановити QEMU для Windows</small>
+        </div>
+        <div class="qemu-actions">
+          <button type="button" class="btn btn-sm" id="btnQemuRefresh" data-i18n="qemu_refresh">Оновити</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnQemuDownload" data-i18n="qemu_download">Завантажити QEMU</button>
+        </div>
+        <div class="qemu-progress-wrap hidden" id="qemuProgressWrap">
+          <div class="qemu-progress-bar" id="qemuProgressBar"></div>
+        </div>
+        <div class="qemu-progress-text" id="qemuProgressText"></div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btnOpenConfigDir" data-i18n="open_config">Тека конфігів</button>
+        <button type="button" class="btn btn-primary" data-close="settingsModal" data-i18n="done">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: In-App Confirm -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="confirmTitle">Підтвердження</h2>
+        <button class="icon-btn" id="btnConfirmCancelX" aria-label="Close">&times;</button>
+      </div>
+      <div class="confirm-text" id="confirmText"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btnConfirmNo" data-i18n="cancel">Скасувати</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmYes" data-i18n="yes">Так</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

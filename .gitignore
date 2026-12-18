@@ -1,0 +1,29 @@
+# Build output
+/build/bin/
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Local runtime data
+/vms.json
+/vms.json.tmp
+/vms.json.corrupt-*
+/settings.json
+/settings.json.tmp
+
+# Archives / packages
+*.zip
+*.tar.gz
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs / temp files
+*.log
+*.tmp
